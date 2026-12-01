@@ -1,0 +1,26 @@
+services:
+  tests:
+    build:
+      context: .
+      args:
+        PLAYWRIGHT_VERSION: '1.65.2'
+    image: qa-automation-portfolio:latest
+    init: true # reap zombie browser processes
+    ipc: host # recommended by Playwright to avoid Chromium OOM crashes
+    environment:
+      - CI=true
+      - UI_BASE_URL=${UI_BASE_URL:-https://www.saucedemo.com}
+      - API_BOOKER_URL=${API_BOOKER_URL:-https://restful-booker.herokuapp.com}
+      - API_JSONPLACEHOLDER_URL=${API_JSONPLACEHOLDER_URL:-https://jsonplaceholder.typicode.com}
+    volumes:
+      - ./playwright-report:/app/playwright-report
+      - ./test-results:/app/test-results
+
+  # Optional: `docker compose --profile perf run --rm k6`
+  k6:
+    profiles: ['perf']
+    image: grafana/k6:latest
+    volumes:
+      - ./performance:/work/performance
+    working_dir: /work
+    command: run performance/load-test.js
