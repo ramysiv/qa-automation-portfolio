@@ -63,6 +63,55 @@ jobs:
             test-results/
           retention-days: 14
 
+  db-tests:
+    name: SQL / DB validation tests
+    needs: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22 # node:sqlite is stable-enough without flags from 22.13
+          cache: npm
+      - run: npm ci
+      # Pure in-process SQLite: no browser and no DB service container needed
+      - run: npx playwright test --project=db
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-db
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  bdd-tests:
+    name: BDD / Gherkin tests
+    needs: static-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Generate specs from .feature files
+        run: npx bddgen
+      - run: npx playwright test --project=bdd
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report-bdd
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
   ui-tests:
     name: UI tests (${{ matrix.project }})
     needs: static-checks
@@ -108,7 +157,10 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Smoke-run the suite inside the container
-        run: docker run --rm --ipc=host qa-automation-portfolio:ci --grep @smoke --project=api
+        run: |
+          docker run --rm --ipc=host qa-automation-portfolio:ci --grep @smoke --project=api
+          docker run --rm --ipc=host qa-automation-portfolio:ci --project=db --grep-invert @live
+          docker run --rm --ipc=host qa-automation-portfolio:ci --project=bdd --grep @smoke
 
   k6-load-test:
     name: k6 performance test

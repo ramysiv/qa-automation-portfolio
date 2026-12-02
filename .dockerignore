@@ -3,3 +3,4 @@ playwright-report
 test-results
 .git
 *.zip
+.features-gen/

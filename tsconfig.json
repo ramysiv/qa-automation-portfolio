@@ -19,6 +19,7 @@
       "@schemas/*": ["./src/schemas/*"],
       "@helpers/*": ["./src/helpers/*"],
       "@data/*": ["./src/data/*"],
+      "@db/*": ["./src/db/*"],
       "@fixtures": ["./src/fixtures/index.ts"],
       "@fixtures/*": ["./src/fixtures/*"]
     }

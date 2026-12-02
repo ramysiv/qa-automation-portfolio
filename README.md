@@ -3,14 +3,16 @@
 [![CI](https://github.com/ramysiv/qa-automation-portfolio/actions/workflows/ci.yml/badge.svg)](https://github.com/ramysiv/qa-automation-portfolio/actions/workflows/ci.yml)
 ![Playwright](https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![SQL](https://img.shields.io/badge/SQL-SQLite_validation-003B57?logo=sqlite&logoColor=white)
+![BDD](https://img.shields.io/badge/BDD-Gherkin-23D96C?logo=cucumber&logoColor=white)
 ![k6](https://img.shields.io/badge/k6-performance-7D64FF?logo=k6&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Repo](https://img.shields.io/badge/GitHub-ramysiv%2Fqa--automation--portfolio-181717?logo=github)](https://github.com/ramysiv/qa-automation-portfolio)
 
 A production-style **test automation framework** built the way I build them on real teams:
-UI (E2E) + API contract tests + performance checks, containerised and wired into CI/CD with
-fast feedback, readable reports and zero local setup.
+UI (E2E) + API contract tests + **SQL / database validation** + **BDD (Gherkin)** + performance checks,
+containerised and wired into CI/CD with fast feedback, readable reports and zero local setup.
 
 > **Author:** Ramy Bezerra — Senior QA Engineer & Automation Specialist · [GitHub @ramysiv](https://github.com/ramysiv)
 
@@ -18,15 +20,25 @@ fast feedback, readable reports and zero local setup.
 
 ## What's inside
 
-| Layer              | Tooling                                                                                    | Target (public demo systems)                                                                                                                           | Where                                 |
-| ------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| **UI / E2E**       | Playwright + TypeScript, Page Object Model, custom fixtures                                | [SauceDemo](https://www.saucedemo.com)                                                                                                                 | `tests/ui`, `src/pages`               |
-| **API / contract** | Playwright `APIRequestContext`, [zod](https://zod.dev) schemas, typed client               | [Restful-Booker](https://restful-booker.herokuapp.com) (full CRUD + auth) and [JSONPlaceholder](https://jsonplaceholder.typicode.com) (read contracts) | `tests/api`, `src/api`, `src/schemas` |
-| **Performance**    | [k6](https://k6.io) with scenarios, tags and SLO thresholds                                | JSONPlaceholder                                                                                                                                        | `performance/`                        |
-| **Containers**     | Official Playwright Docker image + Compose                                                 | –                                                                                                                                                      | `Dockerfile`, `docker-compose.yml`    |
-| **CI/CD**          | GitHub Actions: static checks → parallel API/UI jobs → HTML report artifacts → optional k6 | –                                                                                                                                                      | `.github/workflows/ci.yml`            |
+| Layer                   | Tooling                                                                                                                              | Target (public demo systems)                                                                                                                           | Where                                 |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| **UI / E2E**            | Playwright + TypeScript, Page Object Model, custom fixtures                                                                          | [SauceDemo](https://www.saucedemo.com)                                                                                                                 | `tests/ui`, `src/pages`               |
+| **API / contract**      | Playwright `APIRequestContext`, [zod](https://zod.dev) schemas, typed client                                                         | [Restful-Booker](https://restful-booker.herokuapp.com) (full CRUD + auth) and [JSONPlaceholder](https://jsonplaceholder.typicode.com) (read contracts) | `tests/api`, `src/api`, `src/schemas` |
+| **SQL / DB validation** | Node's built-in `node:sqlite` (in-process SQLite, zero native builds), parameterised SQL, Playwright runner                          | Self-contained schema (users, products, orders, order_items, bookings) + a live Restful-Booker → SQLite consistency check                              | `tests/db`, `src/db`                  |
+| **BDD / Gherkin**       | [`playwright-bdd`](https://github.com/vitalets/playwright-bdd): `.feature` files → native Playwright tests, reusing the Page Objects | [SauceDemo](https://www.saucedemo.com) (login + cart/checkout)                                                                                         | `tests/bdd`                           |
+| **Performance**         | [k6](https://k6.io) with scenarios, tags and SLO thresholds                                                                          | JSONPlaceholder                                                                                                                                        | `performance/`                        |
+| **Containers**          | Official Playwright Docker image + Compose                                                                                           | –                                                                                                                                                      | `Dockerfile`, `docker-compose.yml`    |
+| **CI/CD**               | GitHub Actions: static checks → parallel API/UI jobs → HTML report artifacts → optional k6                                           | –                                                                                                                                                      | `.github/workflows/ci.yml`            |
 
-**Test inventory:** 38 tests (UI desktop + mobile smoke subset, API CRUD, negative, contract).
+**Test inventory:** 91 tests
+
+| Project       | Tests | Scope                                                                            |
+| ------------- | ----- | -------------------------------------------------------------------------------- |
+| `ui-chromium` | 13    | Login, inventory, checkout (POM)                                                 |
+| `ui-mobile`   | 4     | `@smoke` subset on a Pixel 7 viewport                                            |
+| `api`         | 21    | Restful-Booker CRUD/auth/negative + JSONPlaceholder contracts                    |
+| `db`          | 38    | Integrity, aggregations, API↔DB consistency, idempotency/rollback, SQL injection |
+| `bdd`         | 15    | 2 `.feature` files: 6 scenarios + 3 outlines (Gherkin) over the same POM         |
 
 ## Architecture
 
@@ -35,6 +47,8 @@ flowchart LR
     subgraph Tests["tests/"]
         UI["ui/*.spec.ts"]
         API["api/*.spec.ts"]
+        DB["db/*.spec.ts"]
+        BDD["bdd/features/*.feature<br/>bdd/steps/*.ts"]
     end
     subgraph Src["src/"]
         FX["fixtures/<br/>(DI of page objects & clients)"]
@@ -43,9 +57,14 @@ flowchart LR
         SC["schemas/<br/>zod contracts"]
         HP["helpers/<br/>builders, assertContract"]
         DT["data/<br/>test data"]
+        DBL["db/<br/>schema, repository, sync"]
     end
     UI --> FX --> PO
     API --> FX --> CL
+    BDD -->|steps| FX
+    DB --> FX --> DBL
+    DBL -->|node:sqlite| SQ[(in-memory SQLite)]
+    DB -->|HTTP| RB
     CL --> SC
     API --> HP --> SC
     PO --> DT
@@ -57,20 +76,25 @@ flowchart LR
 
 ```
 .
-├── .github/workflows/ci.yml    # lint/typecheck → API + UI (matrix) → Docker → optional k6
+├── .github/workflows/ci.yml    # lint/typecheck → API + DB + BDD + UI (matrix) → Docker → optional k6
 ├── performance/                # k6 script (profiles + thresholds) and docs
 ├── src/
 │   ├── api/                    # Typed API client (Restful-Booker)
 │   ├── data/                   # Test data / constants
-│   ├── fixtures/               # Playwright fixtures: UI (index.ts) and API (api.ts)
+│   ├── db/                     # SQLite layer: schema, seed, transactional repository, API→DB sync
+│   ├── fixtures/               # Playwright fixtures: UI (index.ts), API (api.ts), DB (db.ts)
 │   ├── helpers/                # Data builders, contract assertion helper
 │   ├── pages/                  # Page Objects (Base, Login, Inventory, Cart, Checkout)
 │   └── schemas/                # zod schemas = executable API contracts
 ├── tests/
 │   ├── api/                    # CRUD, auth, negative and contract specs
+│   ├── bdd/
+│   │   ├── features/           # login.feature, checkout.feature (Gherkin)
+│   │   └── steps/              # step definitions + scenario-scoped "world" fixture
+│   ├── db/                     # database-validation.spec.ts
 │   └── ui/                     # login, inventory, checkout specs
 ├── Dockerfile · docker-compose.yml
-└── playwright.config.ts        # projects: ui-chromium, ui-mobile, api
+└── playwright.config.ts        # projects: ui-chromium, ui-mobile, api, db, bdd
 ```
 
 ### Design decisions
@@ -85,12 +109,24 @@ flowchart LR
   so tests are isolated and safe to run in parallel against a shared public service.
 - **Fast feedback.** `@smoke` tag for quick checks, fully parallel execution, retries only in CI
   (with trace/video on first retry) and a mobile-viewport smoke project.
+- **SQL validation without infrastructure.** The DB layer uses Node's built-in `node:sqlite`:
+  no native compilation, no service container, works identically on laptops, Docker and Ubuntu runners.
+  Every test gets a fresh seeded in-memory database through a fixture, so tests are isolated and parallel-safe.
+  Foreign keys are switched on explicitly (`PRAGMA foreign_keys = ON`; SQLite ships with them off) and
+  money is stored as integer cents to avoid floating-point drift.
+- **What the DB suite proves:** referential integrity (`RESTRICT`/`CASCADE`, orphan queries), `CHECK`/`UNIQUE`/`NOT NULL`
+  constraints and a trigger; order totals reconciled against `SUM(quantity × unit_price)`; API→DB mirroring with
+  idempotent upserts; idempotency keys and all-or-nothing transactions (rollback on stock failure);
+  SQL-injection safety with a negative control proving string concatenation _would_ be exploitable.
+- **BDD that reuses the framework.** Gherkin scenarios (`Background`, `Scenario Outline`, data tables,
+  `@bdd` / `@smoke` tags) compile to native Playwright tests via `bddgen`; step definitions are thin
+  and delegate to the same Page Objects and fixtures as the plain specs, so there is no duplicated locator logic.
 - **Quality gates.** `tsc --noEmit` (strict + `noUncheckedIndexedAccess`), ESLint, Prettier.
 - **Pinned toolchain.** Playwright version is pinned and matches the Docker image tag.
 
 ## Getting started
 
-Prerequisites: Node.js ≥ 20.
+Prerequisites: Node.js ≥ 22.13 (required by the built-in `node:sqlite` module).
 
 ```bash
 git clone https://github.com/ramysiv/qa-automation-portfolio.git
@@ -103,10 +139,13 @@ cp .env.example .env                # optional: override targets/credentials
 ### Run locally
 
 ```bash
-npm test                  # everything (UI + API)
+npm test                  # everything (generates BDD specs first, then UI + API + DB + BDD)
 npm run test:ui           # UI only (chromium)
 npm run test:api          # API only
-npm run test:smoke        # @smoke subset
+npm run test:db           # SQL / database validation (no browser needed)
+npm run test:bdd          # Gherkin scenarios (bddgen + Playwright)
+npm run bddgen            # only regenerate specs from .feature files
+npm run test:smoke        # @smoke subset (UI + BDD)
 npm run test:headed       # watch the browser
 npm run report            # open the last HTML report
 npm run verify            # typecheck + lint + format check
@@ -118,6 +157,8 @@ npm run verify            # typecheck + lint + format check
 docker compose build
 docker compose run --rm tests                      # full suite
 docker compose run --rm tests --project=api        # only API tests
+docker compose run --rm tests --project=db         # SQL validation only
+docker compose run --rm tests --project=bdd        # Gherkin scenarios only
 docker compose --profile perf run --rm k6          # k6 smoke test
 # Reports land in ./playwright-report and ./test-results
 ```
@@ -138,6 +179,8 @@ Thresholds fail the run (non-zero exit) when SLOs are breached: `p(95)<800ms`, `
 | --------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
 | `static-checks` | every push/PR                                               | `tsc`, ESLint, Prettier                                          |
 | `api-tests`     | after static checks                                         | Playwright API project; uploads HTML report                      |
+| `db-tests`      | after static checks                                         | Playwright `db` project (in-process SQLite); uploads report      |
+| `bdd-tests`     | after static checks                                         | `bddgen` + Playwright `bdd` project (Chromium); uploads report   |
 | `ui-tests`      | after static checks                                         | matrix `ui-chromium` / `ui-mobile`; uploads HTML report + traces |
 | `docker-build`  | after static checks                                         | builds the image and smoke-runs it                               |
 | `k6-load-test`  | nightly schedule or manual (`workflow_dispatch` → _run_k6_) | k6 with thresholds; uploads JSON summary                         |
@@ -155,7 +198,8 @@ Retries on the API project absorb the occasional cold-start latency of free host
 ## How this maps to a Senior QA / SDET role
 
 - Designing **maintainable automation architecture** (POM, fixtures, builders, typed clients).
-- Shifting left with **API contract testing** and fast, parallel pipelines.
+- Shifting left with **API contract testing**, **SQL/data-layer validation** and fast, parallel pipelines.
+- **BDD collaboration**: living documentation in Gherkin that stays executable and reuses the automation core.
 - **CI/CD ownership**: quality gates, artifacts, containerised and reproducible runs.
 - **Non-functional** testing with SLO-driven thresholds (k6).
 - Pragmatic risk-based coverage: smoke vs. regression, positive vs. negative paths.
@@ -168,6 +212,24 @@ Related work: [`demoqa-automation-cypress`](https://github.com/ramysiv/demoqa-au
 - [ ] Visual regression with Playwright screenshots
 - [ ] Allure / trend reporting
 - [ ] Accessibility checks with `@axe-core/playwright`
+
+## GitHub repository metadata (recommended)
+
+**Description**
+
+> Senior QA automation portfolio: Playwright + TypeScript (UI, API, SQL/DB validation, BDD/Gherkin), k6 performance, Docker and GitHub Actions CI.
+
+**Topics**
+
+`playwright` · `typescript` · `qa-automation` · `api-testing` · `bdd` · `gherkin` · `sql` · `k6` · `docker` · `github-actions`
+
+With the GitHub CLI:
+
+```bash
+gh repo edit ramysiv/qa-automation-portfolio \
+  --description "Senior QA automation portfolio: Playwright + TypeScript (UI, API, SQL/DB validation, BDD/Gherkin), k6 performance, Docker and GitHub Actions CI." \
+  --add-topic playwright,typescript,qa-automation,api-testing,bdd,gherkin,sql,k6,docker,github-actions
+```
 
 ## License
 
